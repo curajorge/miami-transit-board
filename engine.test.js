@@ -81,3 +81,30 @@ test("V3 map endpoints support return trips without mutating input locations", (
   assert.deepEqual(new Set(trip.options.map(o=>o.id)),new Set(["trolley","bus-3","bus-9"]));
   assert.equal(JSON.stringify(locations), before);
 });
+
+
+const { riderDecision, mapsDirections } = require("./engine");
+const near = { lat: 25.782, lng: -80.19 };
+const far = { lat: 25.805, lng: -80.19 };
+const freshRide = { data: "live", observedAt: NOW.getTime() - 30000, confidence: "Good", wait: 6, walkToStop: 2, buffer: 2, arrivalMinutes: 17 };
+test("only a fresh catchable ride with a clear edge can recommend waiting", () => {
+  const args = { from: near, to: far, now: NOW };
+  assert.equal(riderDecision({ ...args, options: [freshRide] }).kind, "ride");
+  assert.equal(riderDecision({ ...args, options: [{ ...freshRide, observedAt: NOW.getTime() - 120000 }] }).kind, "unavailable");
+  assert.notEqual(riderDecision({ ...args, options: [{ ...freshRide, wait: 3 }] }).kind, "ride");
+  assert.notEqual(riderDecision({ ...args, options: [{ ...freshRide, observedAt: NOW.getTime() + 1 }] }).kind, "ride");
+  assert.notEqual(riderDecision({ ...args, options: [{ ...freshRide, data: "scheduled" }] }).kind, "ride");
+  assert.notEqual(riderDecision({ ...args, options: [{ ...freshRide, confidence: "Fair" }] }).kind, "ride");
+});
+test("a short unsupported trip shows walking rather than a fabricated live recommendation", () => {
+  assert.equal(riderDecision({ from: near, to: { ...near, lat: 25.788 }, now: NOW }).kind, "walk");
+  assert.equal(riderDecision({ from: near, to: near, now: NOW }).kind, "same-place");
+});
+test("Maps handoff encodes a destination and includes only the chosen travel mode", () => {
+  const url = new URL(mapsDirections({ from: near, to: "Museum & Café", mode: "driving" }));
+  assert.equal(url.hostname, "www.google.com");
+  assert.equal(url.searchParams.get("origin"), "25.782,-80.19");
+  assert.equal(url.searchParams.get("destination"), "Museum & Café");
+  assert.equal(url.searchParams.get("travelmode"), "driving");
+  assert.equal(new URL(mapsDirections({ to: "Museum" })).searchParams.has("origin"), false);
+});

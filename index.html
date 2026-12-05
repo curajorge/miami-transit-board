@@ -16,7 +16,7 @@
   <body>
     <main class="app-shell">
       <section id="goPanel" class="go-panel" aria-label="Plan your ride">
-        <div class="go-heading"><img class="app-logo" src="assets/brand/miami-transit-after-hours.png" alt="Miami Transit" width="52" height="52" /><div><h1>Plan your ride</h1><p>Biscayne trolley + Metrobus 3 &amp; 9</p></div></div>
+        <div class="go-heading"><img class="app-logo" src="assets/brand/miami-transit-after-hours.png" alt="Miami Transit" width="52" height="52" /><div><h1>Plan your ride</h1><p>MIAMI TRANSIT BOARD <span aria-hidden="true">/</span> RIDER PREVIEW</p></div></div>
         <button class="go-settings-open" id="goSettingsOpen" type="button" aria-label="Settings" aria-haspopup="dialog">⚙</button>
         <div class="go-endpoints">
           <button type="button" data-go-role="from" aria-haspopup="dialog"><span class="go-node">A</span><span><small>From</small><strong id="goFrom">Whole Foods</strong></span></button>
@@ -24,6 +24,27 @@
           <button type="button" class="go-swap" id="goSwap" aria-label="Reverse this trip">⇅</button>
         </div>
         <div class="go-shortcuts" aria-label="Choose a familiar destination"><button type="button" data-go-place="home">Whole Foods</button><button type="button" data-go-place="downtown">Downtown</button><button type="button" data-go-place="brickell">Brickell</button></div>
+        <section class="go-now" aria-labelledby="goNowTitle">
+          <div class="go-now-main">
+            <p class="go-now-label">TRIP DECISION <span id="goDecisionStatus">CHECKING</span></p>
+            <h2 id="goNowTitle" aria-live="polite">Checking your options…</h2>
+            <p id="goDecisionRationale">Live coverage is limited to selected Biscayne trolley and Metrobus stops.</p>
+          </div>
+          <div class="go-now-actions">
+            <a id="goWalkLink" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=walking">Walking directions <span aria-hidden="true">↗</span></a>
+            <a id="goTransitLink" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=transit">All transit options <span aria-hidden="true">↗</span></a>
+          </div>
+        </section>
+        <details class="go-maps-fallback">
+          <summary>Plan an address or a trip outside this corridor</summary>
+          <p>See other trolley routes, rail, transfers, or driving in Google Maps. Only sent to Maps when you open directions.</p>
+          <form id="goMapsForm">
+            <label>From <input id="goMapsFrom" type="text" maxlength="200" placeholder="Start address (optional)" /></label>
+            <label>To <input id="goMapsTo" type="text" maxlength="200" placeholder="Destination or address" required /></label>
+            <label>Mode <select id="goMapsMode"><option value="transit">Transit</option><option value="walking">Walking</option><option value="driving">Driving</option></select></label>
+            <button type="submit">Open directions ↗</button>
+          </form>
+        </details>
         <div class="go-preferences" role="group" aria-label="Choose a ride preference"><button type="button" data-go-preference="soonest" aria-pressed="true">Arrive sooner</button><button type="button" data-go-preference="free" aria-pressed="false">Free ride</button><button type="button" data-go-preference="walk" aria-pressed="false">Less walking</button></div>
         <div id="goJourney" aria-live="polite"></div>
         <div class="go-options-heading"><h2>Compare rides</h2><span>Estimated arrival</span></div>

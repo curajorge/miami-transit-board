@@ -99,7 +99,7 @@
     }).filter((item) => item.valid).sort((a, b) => a.distance - b.distance);
     if (!candidates.length) return { minutes: 15, source: "scheduled", vehicle: null, confidence: "Fair" };
     const closest = candidates[0];
-    return { minutes: Math.max(2, Math.min(25, Math.round(closest.distance / 11 * 60))), source: "live", vehicle: closest.vehicle.ShortName || closest.vehicle.ID, confidence: closest.distance < 1.5 ? "Good" : "Fair" };
+    return { minutes: Math.max(2, Math.min(25, Math.round(closest.distance / 11 * 60))), source: "live", vehicle: closest.vehicle.ShortName || closest.vehicle.ID, observedAt: Number(closest.vehicle.Tim) * 1000, confidence: closest.distance < 1.5 ? "Good" : "Fair" };
   }
   function planTrip({ from = "place:home", to = "place:downtown", stops = [], busStops = [], locations = [], mode = "now", arriveBy, vehicles = [], buses = [], now = new Date() }) {
     const normalized = normalizeStops(stops), fromPoint = basePoint(from, normalized, busStops, locations), toPoint = basePoint(to, normalized, busStops, locations);
@@ -122,7 +122,7 @@
         const safety = live.source === "live" ? 2 : 4;
         const leaveIn = Math.max(0, live.minutes - walkToStop - safety);
         const tripAfterLeaving = walkToStop + Math.max(safety, live.minutes - leaveIn) + rideMinutes + walkFromStop;
-        options.push({ id: "trolley", label: "Biscayne trolley", wait: live.minutes, ride: rideMinutes, walkToStop, walkFromStop, buffer: safety, cost: 0, data: live.source, vehicle: live.vehicle, confidence: live.confidence, total: tripAfterLeaving, arrivalMinutes: live.minutes + rideMinutes + walkFromStop, boarding: origin.stop.name, alighting: destination.stop.name });
+        options.push({ id: "trolley", label: "Biscayne trolley", wait: live.minutes, ride: rideMinutes, walkToStop, walkFromStop, buffer: safety, cost: 0, data: live.source, vehicle: live.vehicle, observedAt: live.observedAt, confidence: live.confidence, total: tripAfterLeaving, arrivalMinutes: live.minutes + rideMinutes + walkFromStop, boarding: origin.stop.name, alighting: destination.stop.name });
       }
     }
     const selectedBusRoutes = [...new Set([fromBus?.route, toBus?.route].filter(Boolean))];
@@ -141,7 +141,7 @@
         const walkAfter = to.startsWith("place:") || to.startsWith("location:") ? Math.max(2, Math.round(haversineMiles(busDestination, toPoint) / 3.1 * 60)) : 1;
         const busRide = Math.max(5, Math.round((busDestination.sequence - busOrigin.sequence) * 1.05)), busBuffer = Number.isFinite(liveWait) ? 2 : 4;
         const busLeaveIn = Math.max(0, wait - busWalk - busBuffer);
-        options.push({ id: `bus-${route}`, label: `Metrobus ${route}`, wait, ride: busRide, walkToStop: busWalk, walkFromStop: walkAfter, buffer: busBuffer, cost: 2.25, data: Number.isFinite(liveWait) ? "live-bus" : "bus-schedule", confidence: Number.isFinite(liveWait) ? "Good" : "Fair", total: busWalk + Math.max(busBuffer, wait - busLeaveIn) + busRide + walkAfter, arrivalMinutes: wait + busRide + walkAfter, boarding: busOrigin.name, alighting: busDestination.name, leaveIn: busLeaveIn });
+        options.push({ id: `bus-${route}`, label: `Metrobus ${route}`, wait, ride: busRide, walkToStop: busWalk, walkFromStop: walkAfter, buffer: busBuffer, cost: 2.25, data: Number.isFinite(liveWait) ? "live-bus" : "bus-schedule", observedAt: liveBus?.observedAt, confidence: Number.isFinite(liveWait) ? "Good" : "Fair", total: busWalk + Math.max(busBuffer, wait - busLeaveIn) + busRide + walkAfter, arrivalMinutes: wait + busRide + walkAfter, boarding: busOrigin.name, alighting: busDestination.name, leaveIn: busLeaveIn });
       });
     }
     if (!options.length) return null;
@@ -155,5 +155,38 @@
       reason: `${bestReason} Leave time includes a ${best.buffer}-minute boarding cushion.`,
       minutesUntilLeave: Math.max(0, Math.round((leaveAt - now) / 60000)) };
   }
-  return { PLACES, normalizeStops, busStopsForCorridor, mergeTransitLocations, haversineMiles, trolleyWait, planTrip };
+  // A vehicle position can inform an ETA, but a cached or distant vehicle
+  // cannot justify telling someone to wait. Walking distance is a lower bound.
+  function riderDecision({ from, to, options = [], now = new Date() }) {
+    if (!from || !to) return { kind: "unavailable" };
+    const miles = haversineMiles(from, to);
+    if (!Number.isFinite(miles)) return { kind: "unavailable" };
+    if (miles < .025) return { kind: "same-place" };
+    const walkMinimum = Math.max(1, Math.round(miles / 3.1 * 60));
+    const rides = options.filter(option => {
+      const age = now.getTime() - option.observedAt;
+      return Number.isFinite(age) && age >= 0 && age < 120000
+        && (option.data === "live-bus" || (option.data === "live" && option.confidence === "Good"))
+        && Number.isFinite(option.arrivalMinutes)
+        && option.wait >= option.walkToStop + option.buffer
+        && option.wait <= 15;
+    }).sort((a, b) => a.arrivalMinutes - b.arrivalMinutes || (a.cost || 0) - (b.cost || 0));
+    const ride = rides[0];
+    if (ride && ride.arrivalMinutes + 4 <= walkMinimum) {
+      return { kind: "ride", ride, walkMinimum, ageSeconds: Math.floor((now.getTime() - ride.observedAt) / 1000) };
+    }
+    if (walkMinimum <= 25) return { kind: "walk", walkMinimum };
+    return { kind: "unavailable", walkMinimum };
+  }
+
+  function mapsDirections({ from, to, mode = "transit" }) {
+    const param = x => typeof x === "string" ? x.trim().slice(0, 200) :
+      x && Number.isFinite(x.lat) && Number.isFinite(x.lng) ? `${x.lat},${x.lng}` : "";
+    const params = new URLSearchParams({ api: "1", travelmode: ["walking", "transit", "driving"].includes(mode) ? mode : "transit" });
+    if (param(from)) params.set("origin", param(from));
+    if (param(to)) params.set("destination", param(to));
+    return `https://www.google.com/maps/dir/?${params}`;
+  }
+
+  return { PLACES, normalizeStops, busStopsForCorridor, mergeTransitLocations, haversineMiles, trolleyWait, planTrip, riderDecision, mapsDirections };
 });

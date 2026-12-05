@@ -177,3 +177,28 @@
   .go-chooser header p { display: none; }
   .go-place-list { min-height: 40px; }
 }
+
+
+/* Rider preview: restrained, high-contrast decision panel, with familiar Miami route colors. */
+.go-heading h1 { font-size: clamp(27px, 5.7vw, 38px); }
+.go-heading p { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .055em; font-size: 10px; font-weight: 700; }
+.go-now { --panel: #101114; --line: #303137; --strong: #fafafa; --muted: #bdbec6; margin: 14px 0 9px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--strong); overflow: hidden; box-shadow: 0 5px 20px #0001; }
+.go-now-main { padding: 20px 16px; background: radial-gradient(ellipse at top right, #403966 0, transparent 58%); }
+.go-now-label { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin: 0 0 13px; color: var(--muted); font: 700 10px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .065em; }
+.go-now-label span { border: 1px solid #5f6473; padding: 4px 7px; border-radius: 999px; color: #c7ffe8; }
+.go-now h2 { margin: 0; font-size: clamp(24px, 6vw, 36px); letter-spacing: -.05em; line-height: 1.1; }
+#goDecisionRationale { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 10px 0 0; }
+.go-now-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 11px; border-top: 1px solid var(--line); }
+.go-now-actions a { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 1 126px; min-height: 44px; padding: 8px; border-radius: 8px; background: var(--strong); color: #131418; text-align: center; text-decoration: none; font-size: 12px; font-weight: 750; }
+.go-now-actions a + a { background: #232428; color: var(--strong); border: 1px solid #4b4b55; }
+.go-now-actions a:focus-visible, .go-maps-fallback :focus-visible { outline: 2px solid #837bff; outline-offset: 2px; }
+.go-maps-fallback { margin-bottom: 15px; border: 1px solid #82998e; border-radius: 10px; padding: 0 11px; font-size: 13px; }
+.go-maps-fallback summary { padding: 13px 0; cursor: pointer; font-weight: 750; }
+.go-maps-fallback p { line-height: 1.5; margin: 0 0 11px; }
+.go-maps-fallback form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding-bottom: 11px; }
+.go-maps-fallback label { display: grid; min-width: 0; gap: 4px; font-weight: 650; }
+.go-maps-fallback input, .go-maps-fallback select, .go-maps-fallback button { width: 100%; min-height: 44px; min-width: 0; border: 1px solid #82998e; border-radius: 7px; background: Canvas; color: CanvasText; padding: 7px; font: inherit; }
+.go-maps-fallback input { font-size: 16px; }
+.go-maps-fallback button { align-self: end; font-weight: 800; }
+.go-shortcuts button { min-height: 44px; }
+@media (max-width: 340px) { .go-maps-fallback form { grid-template-columns: minmax(0, 1fr); } }

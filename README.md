@@ -27,6 +27,10 @@ Actual mobile-web captures, not mockups. Arrival times are a snapshot, not a pro
 
 Choose **From** and **To**, compare rides, then expand the boarding steps. Open **Live trolley & stops map** to see fresh yellow trolley markers or choose a map point. Use **⚙ Settings** for appearance; the choice stays on your device.
 
+## Rider preview on this branch
+
+The first card recommends a ride only if a relevant signal is under two minutes old, the boarding window is realistic, and the estimated ride comfortably beats even a straight-line walking benchmark. Other rides remain visible. If neither option is clear, open Google Maps for actual pedestrian directions or wider transit coverage. An address-to-address handoff works for walking, transit, and driving, without saving those addresses. A static preview without the local API shows bundled stops and explicitly marked non-live estimates; use the local server or Android wrapper to test live feeds.
+
 ## What works
 
 - Live City of Miami Biscayne trolley positions, refreshed every 30 seconds

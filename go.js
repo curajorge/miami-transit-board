@@ -32,7 +32,7 @@
     if (busSnapshot !== state.buses) { busSnapshot = state.buses; busReceivedAt = now.getTime(); }
     const elapsed = (now.getTime() - busReceivedAt) / 60000;
     if (elapsed > 2) return [];
-    return state.buses.map((bus) => ({ ...bus, minutes: (bus.minutes || []).map((minute) => Number(minute) - elapsed).filter((minute) => minute >= 0).map(Math.ceil) }));
+    return state.buses.map((bus) => ({ ...bus, observedAt: busReceivedAt, minutes: (bus.minutes || []).map((minute) => Number(minute) - elapsed).filter((minute) => minute >= 0).map(Math.ceil) }));
   }
   const time = (date) => new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" }).format(date);
   const plus = (now, minutes) => new Date(now.getTime() + minutes * 60000);
@@ -53,6 +53,37 @@
     return (feasible.length ? feasible : plan.options).slice().sort((a, b) => trip.preference === "free" ? a.cost - b.cost || a.arrivalMinutes - b.arrivalMinutes : trip.preference === "walk" ? a.walkToStop + a.walkFromStop - b.walkToStop - b.walkFromStop || a.arrivalMinutes - b.arrivalMinutes : a.arrivalMinutes - b.arrivalMinutes)[0];
   }
   const evidence = (option) => option.data === "live-bus" ? "Live bus arrival" : option.data === "live" ? "Live trolley position" : "Rough estimate";
+  function updateText(id, text) {
+    if ($(id).textContent !== text) $(id).textContent = text;
+  }
+  $("goMapsForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const to = $("goMapsTo").value.trim();
+    if (!to) { $("goMapsTo").focus(); return; }
+    window.location.assign(TransitEngine.mapsDirections({ from: $("goMapsFrom").value, to, mode: $("goMapsMode").value }));
+  });
+  function renderDecision(plan, now) {
+    const from = point(trip.from), to = point(trip.to);
+    const result = TransitEngine.riderDecision({ from, to, options: plan?.options, now });
+    $("goWalkLink").href = TransitEngine.mapsDirections({ from, to, mode: "walking" });
+    $("goTransitLink").href = TransitEngine.mapsDirections({ from, to });
+    const status = result.kind === "ride" ? "FRESH SIGNAL" : result.kind === "same-place" ? "SAME PLACE" : result.kind === "walk" ? "WALKING OPTION" : "NO CONFIDENT PICK";
+    updateText("goDecisionStatus", status);
+    if (result.kind === "ride") {
+      const ride = result.ride;
+      updateText("goNowTitle", ride.leaveIn > 0 ? `Head to the stop in ${ride.leaveIn} min` : "Head to the stop now");
+      updateText("goDecisionRationale", `${ride.label} · board at ${ride.boarding} · about ${ride.wait} min to board. ${ride.data === "live-bus" ? "Arrival checked" : "Position updated"} ${result.ageSeconds}s ago. ETA is an estimate.`);
+    } else if (result.kind === "walk") {
+      updateText("goNowTitle", "Check the walk first");
+      updateText("goDecisionRationale", "No fresh, catchable ride clearly beats walking. Open walking directions for the actual route and time.");
+    } else if (result.kind === "same-place") {
+      updateText("goNowTitle", "Same start and destination");
+      updateText("goDecisionRationale", "Choose a different destination to compare options.");
+    } else {
+      updateText("goNowTitle", "Check other routes");
+      updateText("goDecisionRationale", "There’s no confident live comparison for this trip. Use All transit options for wider coverage.");
+    }
+  }
   function render() {
     const focusedRide = document.activeElement?.dataset.ride;
     const focusedSteps = document.activeElement?.id === "goStepsToggle";
@@ -61,6 +92,7 @@
     document.querySelectorAll("[data-go-preference]").forEach((button) => button.setAttribute("aria-pressed", String(trip.preference === button.dataset.goPreference)));
     const now = new Date();
     const plan = TransitEngine.planTrip({ from: trip.from, to: trip.to, stops: state.stops, busStops: BUS_STOPS, locations: locations(), vehicles: state.vehicles, buses: currentBuses(now), now });
+    renderDecision(plan, now);
     const target = $("goJourney"); target.replaceChildren(); $("goOptions").replaceChildren();
     if (!plan || samePlace(trip.from, trip.to)) {
       target.append(el("p", "go-empty", samePlace(trip.from, trip.to) ? "You're already there. Choose a different destination to compare rides." : "No direct ride found for these places. Try a nearby stop along Biscayne."));
